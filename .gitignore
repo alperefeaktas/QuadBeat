@@ -66,3 +66,28 @@ vcpkg_installed/
 # test output & cache
 Testing/
 .cache/
+
+
+# Arduino build artifacts
+*.hex
+*.elf
+*.eep
+*.map
+
+# MATLAB / Simulink generated and backup files
+*.asv
+*.m~
+*.mex*
+*.slxc
+slprj/
+codegen/
+
+# Local OS and editor metadata
+.DS_Store
+Thumbs.db
+.vscode/
+
+# Local audio files
+*.mp3
+*.wav
+*.m4a
