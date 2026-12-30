@@ -2,6 +2,29 @@
 
 Follow the development of QuadBeat from its first recording prototype to its playable rhythm game. Each entry documents a development milestone. Version numbers were assigned retrospectively; local builds are not GitHub release tags. The early v1.0.x versions are subsystem tests.
 
+## v1.3.2 — Modular Architecture
+
+*2026-12-31 · Published source — user-confirmed working on Arduino*
+
+### Changes
+
+- Split the firmware into the game engine, menu system, gameplay renderer, hardware/configuration, and song charts.
+- Added a dedicated song-chart directory; the 99-note Easy chart is unchanged.
+- The main sketch now contains only the setup and loop entry points.
+
+### Technical Changes
+
+- Arduino compiles the C++ modules under the sketch's `src/` directory.
+- Updated MATLAB's phrase-aware chart generator and song-specific PROGMEM header export.
+- Preserved game timing, scoring, input mapping, menu controls and default volume (15).
+- Verified the 99 CSV timestamps and lanes against the firmware chart; hardware operation confirmed by the project owner.
+
+### Removed
+
+- Monolithic firmware layout and root-level chart header (relocated, not deleted).
+
+---
+
 ## v1.3.1 — Modular Charts
 
 *2026-12-30 · Local build — hardware verification pending*
@@ -216,6 +239,6 @@ The initial recording prototype captures button presses in sync with music.
 ## Versioning and validation
 
 - Minor versions mark major feature milestones; patch versions mark incremental improvements or refactoring.
-- The last user-confirmed playable build is v1.3.0. v1.3.1 requires hardware verification.
-- Local builds are documented for transparency, not represented as published firmware or tagged releases.
+- The current user-confirmed playable build is v1.3.2. v1.3.1 was not independently hardware-tested.
+- Historical local builds are documented for transparency. v1.3.2 source is published in the repository; version headings are not GitHub release tags.
 - Bug fixes will receive a dedicated section when verified; no historic fixes are invented.

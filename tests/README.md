@@ -1,10 +1,21 @@
 # Tests
 
-Record reproducible prototype validation procedures and results here.
+Historical subsystem sketches are retained here. Open each test separately in a folder matching its sketch filename; do not compile all the separate `.ino` files as a single sketch.
 
-- Button debounce and lane mapping
-- DFPlayer startup latency and synchronization
-- Timing accuracy and scoring thresholds
-- Beatmap validation and regression cases
+## v1.3.2 validation
 
-Store measured results separately from expected results.
+- The project owner confirmed the modular build works on the physical Arduino/TFT prototype.
+- The 99-note CSV and firmware chart were compared and match exactly.
+- Existing settings, timing and gameplay logic were retained in the refactor.
+- Full electrical reliability, long-song drift and future multi-song regression tests remain pending.
+
+## Regression checklist
+
+- [ ] Check all four lane buttons, including rapid presses.
+- [ ] Verify playback from the green button and `stop` via Serial Monitor.
+- [ ] Verify Perfect, Good, Miss, score, combo and maximum combo.
+- [ ] Check the results screen and return to menu.
+- [ ] Measure early and late song synchronization.
+- [ ] Confirm stable power and no intermittent connections.
+
+These are recommended repeatable tests, not claims that every individual test was measured.

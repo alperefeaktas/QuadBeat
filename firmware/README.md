@@ -1,10 +1,18 @@
 # Firmware
 
-Arduino Mega sketches for the four-lane rhythm game.
+Current build: **v1.3.2 — Modular Architecture**.
 
-- Button input and debouncing
-- DFPlayer Mini audio control
-- Timing, scoring and gameplay engine
-- Display integration (planned)
+Open [QUADBEAT/QUADBEAT.ino](QUADBEAT/QUADBEAT.ino) in Arduino IDE. The matching sketch folder and its recursive `src/` directory must stay together.
 
-Keep each Arduino sketch in a folder matching its `.ino` filename.
+| Module | Responsibility |
+| --- | --- |
+| `src/game/GameEngine.cpp` | Clock, input debouncing, hit/miss detection, score, game state |
+| `src/ui/Menus.cpp` | Main menu and results |
+| `src/ui/GameRenderer.cpp` | Falling notes, lanes and HUD |
+| `src/ui/CoverArt.h` | Menu cover data |
+| `src/core/Config.h` | Pins, hit windows, renderer parameters |
+| `src/core/Hardware.cpp` | TFT and DFPlayer objects |
+| `src/charts/Chart.cpp` | Load song data from PROGMEM |
+| `src/charts/songs/` | Song-specific headers |
+
+The current build uses one Easy chart and volume 15. Additional songs and menus are planned, not yet implemented.
