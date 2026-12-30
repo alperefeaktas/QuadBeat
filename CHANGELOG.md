@@ -1,0 +1,221 @@
+# QuadBeat — Release Notes
+
+Follow the development of QuadBeat from its first recording prototype to its playable rhythm game. Each entry documents a development milestone. Version numbers were assigned retrospectively; local builds are not GitHub release tags. The early v1.0.x versions are subsystem tests.
+
+## v1.3.1 — Modular Charts
+
+*2026-12-30 · Local build — hardware verification pending*
+
+The chart is now a separate module, making future songs easier to add.
+
+### New Features
+
+- Separate song-specific chart header; 99 notes retained.
+
+### Changes
+
+- Chart data moved out of the main sketch.
+
+### Technical Changes
+
+- MATLAB exports PROGMEM-compatible headers with a unique song identifier; the game clock and scoring are unchanged.
+
+### Removed
+
+- Inline chart definition in the main sketch (moved, not deleted).
+
+
+---
+
+## v1.3.0 — Rhythm Intelligence
+
+*2026-12-30 · Local build — play-tested*
+
+Repeated musical phrases now trigger matching lane patterns.
+
+### New Features
+
+- Spectral-fingerprint phrase recognition in MATLAB; consistent lane assignment for repeats.
+
+### Changes
+
+- Constrained lane patterns replace the random Easy chart.
+
+### Technical Changes
+
+- 99 note timestamps retained; lane balancing and penalties for extreme jumps or triple repetitions.
+
+### Removed
+
+- Arduino-side pseudo-random lane generation.
+
+
+---
+
+## v1.2.0 — Main Menu Update
+
+*2026-12-29 · Local build*
+
+A new cover, menu and results flow make the game playable without using the Serial Monitor as the primary control.
+
+### New Features
+
+- QuadBeat cover; green-button start and return; dedicated results screen.
+
+### Changes
+
+- Gameplay lanes appear only during play; score, combo and maximum combo HUD columns reorganized.
+
+### Technical Changes
+
+- Non-blocking serial command handling; stop command supported.
+
+### Removed
+
+- Requirement to start from the Serial Monitor.
+
+
+---
+
+## v1.1.0 — First Playable
+
+*2026-12-29 · Repository milestone*
+
+The independent hardware and gameplay systems come together in one playable prototype.
+
+### New Features
+
+- Integrated four-lane TFT display, DFPlayer audio, buttons, hit detection, scoring and HUD.
+
+### Changes
+
+- Timestamp-driven falling notes replace artificial renderer motion; constrained Easy lane generation.
+
+### Technical Changes
+
+- Incremental lane rendering and calibrated game clock (1.012 scale after the anchor).
+
+### Removed
+
+- Serial Monitor dependency for visual note previews.
+
+[Related commit](https://github.com/alperefeaktas/QuadBeat/commit/bc1c9fc5f3bf70578236dc1805c0fdd80eda5acd).
+
+
+---
+
+## v1.0.4 — TFT Rendering
+
+*2026-12-29 · Repository subsystem test*
+
+Graphical gameplay is tested independently before integration.
+
+### New Features
+
+- Four-lane TFT and moving-note renderer tests.
+
+### Changes
+
+- Standalone validation of screen layout and lane motion.
+
+### Technical Changes
+
+- Test of the SPI display rendering path.
+
+[Related commit](https://github.com/alperefeaktas/QuadBeat/commit/7d09a9eae8f05929148084a2cc290e2a95d6e8d5).
+
+
+---
+
+## v1.0.3 — Score Engine
+
+*2026-12-29 · Repository subsystem test*
+
+Player performance can now be measured across a song.
+
+### New Features
+
+- Score, combo, maximum combo, weighted accuracy and end-of-game statistics.
+
+### Changes
+
+- Judgment events update score and results.
+
+### Technical Changes
+
+- Serial reporting of live status and final statistics.
+
+[Related commit](https://github.com/alperefeaktas/QuadBeat/commit/5115d8c73649225a71f2c1e3552a54f36f2ffd26).
+
+
+---
+
+## v1.0.2 — Hit Detection
+
+*2026-12-29 · Repository subsystem test*
+
+The four buttons now interact with chart timing.
+
+### New Features
+
+- Perfect, Good, Miss, Wrong Lane and Too Early feedback.
+
+### Changes
+
+- Chart playback becomes an interactive timing test.
+
+### Technical Changes
+
+- Debouncing; timing windows and signed timing error feedback.
+
+[Related commit](https://github.com/alperefeaktas/QuadBeat/commit/5115d8c73649225a71f2c1e3552a54f36f2ffd26).
+
+
+---
+
+## v1.0.1 — Chart Playback
+
+*2026-12-29 · Repository subsystem test*
+
+Audio analysis can automatically produce a chart for synchronized playback.
+
+### New Features
+
+- MATLAB onset detection and automated chart generation; synchronized chart playback test.
+
+### Changes
+
+- Automated timestamp extraction supplements manual recording.
+
+### Technical Changes
+
+- DFPlayer BUSY signal anchors playback timing; chart clock calibration.
+
+[Related commit](https://github.com/alperefeaktas/QuadBeat/commit/da30f57a8595494673d05f4617aa0fd41549411b).
+
+
+---
+
+## v1.0.0 — Record Mode
+
+*2026-12-29 · Local subsystem prototype*
+
+The initial recording prototype captures button presses in sync with music.
+
+### New Features
+
+- Four-lane manual chart recording with 500-note capacity; playback start and stop.
+
+### Technical Changes
+
+- Debounced input, BUSY-based song clock and timestamp/lane CSV-style serial output.
+
+
+---
+
+## Versioning and validation
+
+- Minor versions mark major feature milestones; patch versions mark incremental improvements or refactoring.
+- The last user-confirmed playable build is v1.3.0. v1.3.1 requires hardware verification.
+- Local builds are documented for transparency, not represented as published firmware or tagged releases.
+- Bug fixes will receive a dedicated section when verified; no historic fixes are invented.
