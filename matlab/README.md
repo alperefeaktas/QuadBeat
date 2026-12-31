@@ -1,13 +1,12 @@
 # MATLAB
 
-`onset_detection.m` analyzes audio using spectral flux, detects repeated phrases, and generates constrained four-lane note patterns. Similar phrases share lane patterns; the algorithm discourages excessive jumps and consecutive repetitions.
+`onset_detection.m` uses spectral flux, repeated-phrase matching and four-lane optimization. The default minimum onset gap is 50 ms, configurable via `minGapSeconds` (0 disables the filter). Closely spaced peaks may still be duplicate detections.
 
-## Workflow
+1. Open MATLAB (developed with R2025a) and change to the `matlab/` directory.
+2. Run `onset_detection` and select an authorized audio file, or set `QUADBEAT_AUDIO` to its path.
+3. Default output is `Charts/V1.4.0_Gap50ms` relative to the project root; override with `QUADBEAT_OUTPUT_DIR` if desired.
+4. Inspect onset plots and statistics, validate actual rhythm, and review repeated phrases.
+5. For an updated track, export with its numbered filename and review/copy the header into `firmware/QUADBEAT/src/charts/songs/`. Register added songs in `Chart.cpp` and update `SONG_COUNT` if needed.
+6. Rebuild and calibrate against the physical playback clock. Do not assume the time scale transfers across recordings.
 
-1. Open the script in MATLAB (developed with R2025a).
-2. Run it and select your authorized MP3, WAV or FLAC file, or set the `QUADBEAT_AUDIO` environment variable.
-3. Set the MATLAB Current Folder to the repository's `charts/` directory, or set `QUADBEAT_OUTPUT_DIR`.
-4. Review the waveform, detected onsets, repeated-phrase diagnostics and exported CSV. Manually review false detections.
-5. For the current track, copy the resulting `song_0001_chart.h` into `firmware/QUADBEAT/src/charts/songs/`, rebuild and validate the synchronization on hardware.
-
-The filename determines the generated C++ identifier. New songs will require registration in the chart loader in a future multi-song update. Audio recordings are not included.
+No audio recordings are distributed.

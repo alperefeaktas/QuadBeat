@@ -2,6 +2,7 @@
 #include "CoverArt.h"
 #include "../core/Hardware.h"
 #include "../game/GameEngine.h"
+#include "../charts/Chart.h"
 
 void drawCoverRows(byte rows) {
     uint16_t line[240];
@@ -25,13 +26,60 @@ void drawCoverRows(byte rows) {
     tft.endWrite();
 }
 
+static int8_t lastMenuSelection = -1;
+
+static void drawSongMenuRow(byte i, uint16_t night, uint16_t mint) {
+    const bool chosen = i == selectedSong;
+    const int y = 139 + i * 23;
+    tft.fillRect(12, y, 216, 22, night);
+    tft.drawRect(12, y, 216, 22, chosen ? mint : ILI9341_DARKGREY);
+    tft.setTextColor(chosen ? mint : ILI9341_WHITE);
+    tft.setTextSize(2);
+    tft.setCursor(19, y + 3);
+    tft.print(i + 1);
+    tft.setCursor(38, y + 3);
+    tft.print(songTitle(i));
+}
+
+void refreshSongMenu() {
+    const uint16_t night = pgm_read_word(coverPalette);
+    const uint16_t cyan = pgm_read_word(coverPalette + 14);
+    const uint16_t mint = pgm_read_word(coverPalette + 19);
+    tft.setTextWrap(false);
+    if (lastMenuSelection >= 0) {
+        if (lastMenuSelection != selectedSong) {
+            drawSongMenuRow(lastMenuSelection, night, mint);
+            drawSongMenuRow(selectedSong, night, mint);
+        }
+        lastMenuSelection = selectedSong;
+        return;
+    }
+    tft.fillRect(0, 104, 240, 216, night);
+    tft.setTextSize(2);
+    tft.setTextColor(cyan);
+    tft.setCursor(18, 113); tft.print(F("SELECT SONG"));
+    for (byte i = 0; i < SONG_COUNT; i++) drawSongMenuRow(i, night, mint);
+    lastMenuSelection = selectedSong;
+    tft.setTextSize(1);
+    tft.setCursor(28, 264);
+    tft.setTextColor(ILI9341_BLUE); tft.print(F("BLUE +"));
+    tft.setTextColor(ILI9341_WHITE); tft.print(F(" / "));
+    tft.setTextColor(ILI9341_YELLOW); tft.print(F("YELLOW -"));
+    tft.setTextColor(ILI9341_WHITE); tft.print(F(" : SELECT"));
+    tft.setTextSize(2);
+    tft.setCursor(18, 282);
+    tft.setTextColor(mint); tft.print(F("GREEN"));
+    tft.setTextColor(ILI9341_WHITE); tft.print(F(" TO PLAY"));
+}
+
 void showMenu() {
     allowStart = false;
     showingResults = false;
-    drawCoverRows(160);
+    drawCoverRows(52);
+    lastMenuSelection = -1;
+    refreshSongMenu();
     armGreen();
 }
-
 void showResults(bool completed, float accuracy) {
     showingResults = true;
     const uint16_t night = pgm_read_word(coverPalette);

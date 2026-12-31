@@ -15,4 +15,4 @@ Open [QUADBEAT/QUADBEAT.ino](QUADBEAT/QUADBEAT.ino) in Arduino IDE. The matching
 | `src/charts/Chart.cpp` | Load song data from PROGMEM |
 | `src/charts/songs/` | Song-specific headers |
 
-The current build uses one Easy chart and volume 15. Additional songs and menus are planned, not yet implemented.
+The current build uses four selectable charts and test volume 20. The catalog stores per-track clock scales and anchors.

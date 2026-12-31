@@ -1,5 +1,5 @@
 # Song charts
 
-`song_0001_chart.csv` contains the current Easy chart: 99 rows with timestamp in milliseconds and lane number 1–4. Its data matches the firmware header in `firmware/QUADBEAT/src/charts/songs/`.
+The four CSVs match the active Arduino headers exactly: 99, 93, 101 and 268 events. Each row holds a timestamp (ms) and gameplay lane (1–4). No audio is included. Generate a chart for your own matching recording and validate false onsets and timing on hardware.
 
-Regenerate charts with the MATLAB script using the matching audio recording. Audio itself is not included.
+The 50 ms onset trial was manually cleaned to remove close duplicate events from selected songs. Original local analysis outputs are retained separately.

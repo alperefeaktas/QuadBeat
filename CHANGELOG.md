@@ -2,6 +2,45 @@
 
 Follow the development of QuadBeat from its first recording prototype to its playable rhythm game. Each entry documents a development milestone. Version numbers were assigned retrospectively; local builds are not GitHub release tags. The early v1.0.x versions are subsystem tests.
 
+## v1.4.0 — Multi-Song & Performance Update
+
+*2026-12-31 · Hardware-tested development milestone; final regression pending*
+
+### Added
+
+- Four selectable tracks: tutorial, Digital Circus, Rat Dance, and Super Mario.
+- Three-second countdown with falling-note pre-roll and song titles in gameplay.
+- Per-track clock scale and anchor; independently adjustable synchronization.
+- Runtime rendering and input-polling performance diagnostics over Serial Monitor.
+
+### Changed
+
+- Blue selects the next song, yellow the previous; physical lane order is green, red, blue, yellow.
+- DFPlayer now addresses numbered files in `/MP3/` rather than relying on FAT copy order.
+- Default test volume is 20/30; score, combo and accuracy rules are unchanged.
+- MATLAB onset spacing is configurable (50 ms in this iteration), with close-onset statistics and separate output folders. Manual duplicate corrections preserve other chart events.
+
+### Technical Changes
+
+- Song catalog and 561 notes stored in PROGMEM; largest chart uses a 34-byte judgment bitmap.
+- TFT SPI increased to 2 MHz; dirty-row writes are batched, HUD changes are drawn selectively, and debug game logs are nonblocking.
+- Menu navigation redraws only the changed selection rows.
+- Chart counts: 99 / 93 / 101 / 268. Clock scales: 1.012 / 1.008 / 1.004 / 1.012.
+- Owner reported Super Mario's end timing within approximately 20 ms by observation after correction; formal timing measurements and full regression remain pending.
+
+### Removed
+
+- Tetris and Giorno's Theme from the active song catalog; local research/rollback copies retained.
+- FAT-order playback dependence and provisional difficulty labels.
+- Confirmed duplicate event in Super Mario and suspected close-onset duplicates in Digital Circus and Rat Dance.
+
+### Known Issues / Next Steps
+
+- Confirm Digital Circus and Rat Dance calibration, dense-section frame rate and electrical reliability.
+- Combo multiplier, tutorial shortening, settings, persistent high scores and additional gameplay modes remain planned.
+
+---
+
 ## v1.3.2 — Modular Architecture
 
 *2026-12-31 · Published source — user-confirmed working on Arduino*

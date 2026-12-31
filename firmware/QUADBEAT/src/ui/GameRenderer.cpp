@@ -7,8 +7,8 @@
 const uint16_t colors[4] = {
     ILI9341_GREEN,
     ILI9341_RED,
-    ILI9341_YELLOW,
-    ILI9341_BLUE
+    ILI9341_BLUE,
+    ILI9341_YELLOW
 };
 
 bool previous[4][ROWS] = {};
@@ -16,6 +16,7 @@ bool previous[4][ROWS] = {};
 unsigned long shownScore = 0;
 int shownCombo = 0;
 int shownMaxCombo = 0;
+char hudCache[3][12] = {};
 
 // HUD: three independent 80-pixel columns
 void header() {
@@ -23,56 +24,72 @@ void header() {
     shownScore = (unsigned long)-1;
     shownCombo = -1;
     shownMaxCombo = -1;
+    memset(hudCache, 0, sizeof(hudCache));
 }
 
-void drawHUDColumn(int x, uint16_t color, const char *text) {
+void drawHUDColumn(byte column, int x, uint16_t color, const char *text) {
     tft.setTextSize(1);
     tft.setTextColor(color, BG);
-    tft.setCursor(x, 23);
-
-    // Keep input polling responsive while updating the text.
-    for (byte i = 0; text[i] && i < 12; i++) {
-        tft.write(text[i]);
+    const size_t length = strlen(text);
+    // Redraw only characters that changed, not the entire HUD field.
+    for (byte i = 0; i < 12; i++) {
+        char ch = i < length ? text[i] : ' ';
+        if (hudCache[column][i] == ch) continue;
+        tft.setCursor(x + 6 * i, 23);
+        tft.write(ch);
+        hudCache[column][i] = ch;
         pollButtons();
     }
 }
-
 void updateHUD() {
     char buf[20];
 
     if (shownScore != score) {
         unsigned long snapshot = score;
         snprintf(buf, sizeof(buf), "SCORE:%-6lu", snapshot);
-        drawHUDColumn(4, ILI9341_WHITE, buf);
+        drawHUDColumn(0, 4, ILI9341_WHITE, buf);
         shownScore = snapshot;
     }
 
     if (shownCombo != combo) {
         int snapshot = combo;
         snprintf(buf, sizeof(buf), "COMBO:%-6d", snapshot);
-        drawHUDColumn(84, ILI9341_GREEN, buf);
+        drawHUDColumn(1, 84, ILI9341_GREEN, buf);
         shownCombo = snapshot;
     }
 
     if (shownMaxCombo != maxCombo) {
         int snapshot = maxCombo;
         snprintf(buf, sizeof(buf), "MAX:%-8d", snapshot);
-        drawHUDColumn(164, ILI9341_YELLOW, buf);
+        drawHUDColumn(2, 164, ILI9341_YELLOW, buf);
         shownMaxCombo = snapshot;
     }
 }
 
 
+void drawSongTitle() {
+    tft.fillRect(0, 0, 240, 20, BG);
+    tft.setTextSize(2);
+    tft.setTextColor(ILI9341_WHITE);
+    const int titleWidth = 12 * strlen_P((PGM_P)songTitle());
+    tft.setCursor(max(0, (240 - titleWidth) / 2), 5);
+    tft.print(songTitle());
+}
+
+void drawCountdown(byte seconds) {
+    tft.fillRect(0, 0, 240, 20, BG);
+    tft.setTextSize(2);
+    tft.setTextColor(ILI9341_YELLOW);
+    tft.setCursor(48, 5);
+    tft.print(F("GET READY "));
+    tft.print(seconds);
+}
 // Static game interface
 void drawScreen() {
 
     tft.fillScreen(BG);
 
-    tft.setTextSize(2);
-    tft.setTextColor(ILI9341_WHITE);
-
-    tft.setCursor(65, 5);
-    tft.print(F("QUADBEAT"));
+    drawSongTitle();
 
     for (byte lane = 0; lane < 4; lane++) {
 
@@ -107,19 +124,19 @@ void drawScreen() {
 
 
 // Render moving notes
-void renderLane(byte lane, unsigned long time) {
+void renderLane(byte lane, long time) {
 
     bool target[ROWS] = {};
 
     for (int i = firstPending; i < noteCount; i++) {
 
-        long remaining =
-            (long)chart[i].timestamp - (long)time;
+        Note note = readNote(i);
+        long remaining = (long)note.timestamp - time;
 
         if (remaining > (long)TRAVEL_TIME) break;
 
-        if (judged[i] ||
-            chart[i].lane != lane + 1) {
+        if (isJudged(i) ||
+            note.lane != lane + 1) {
 
             continue;
         }
@@ -134,17 +151,15 @@ void renderLane(byte lane, unsigned long time) {
             ((TRAVEL_TIME - remaining) * distance)
             / TRAVEL_TIME;
 
-        for (int j = pos;
-             j < pos + NOTE_H && j < ROWS;
-             j++) {
-
-            target[j] = true;
-        }
+        int height = min(NOTE_H, ROWS - pos);
+        if (height > 0) memset(target + pos, 1, height * sizeof(target[0]));
     }
 
     int x = lane * 60 + 7;
     int row = 0;
 
+    // One SPI transaction per dirty lane; poll input between bursts.
+    bool writing = false;
     // Update only changed pixels
     while (row < ROWS) {
 
@@ -158,7 +173,7 @@ void renderLane(byte lane, unsigned long time) {
         int start = row;
 
         while (row < ROWS &&
-               row - start < 4 &&
+               row - start < DRAW_CHUNK_ROWS &&
                target[row] == color &&
                previous[lane][row] != color) {
 
@@ -166,7 +181,8 @@ void renderLane(byte lane, unsigned long time) {
             row++;
         }
 
-        tft.fillRect(
+        if (!writing) { tft.startWrite(); writing = true; }
+        tft.writeFillRect(
             x,
             TOP_Y + start,
             NOTE_W,
@@ -176,4 +192,5 @@ void renderLane(byte lane, unsigned long time) {
 
         pollButtons();
     }
+    if (writing) tft.endWrite();
 }

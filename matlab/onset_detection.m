@@ -5,7 +5,17 @@ close all;
 % Load audio
 audioFile = getenv('QUADBEAT_AUDIO');
 if isempty(audioFile)
-    [file, path] = uigetfile({'*.mp3;*.wav;*.flac', 'Audio files'});
+    downloadsDir = fullfile(getenv('USERPROFILE'), 'Downloads');
+    if ~isfolder(downloadsDir)
+        downloadsDir = pwd;
+    end
+    [file, path] = uigetfile( ...
+        {'*.mp3', 'MP3 files (*.mp3)'; ...
+         '*.wav', 'WAV files (*.wav)'; ...
+         '*.flac', 'FLAC files (*.flac)'; ...
+         '*.m4a', 'M4A files (*.m4a)'; ...
+         '*.*', 'All files (*.*)'}, ...
+        'Select a song for QUADBEAT', fullfile(downloadsDir, '*.mp3'));
     if isequal(file, 0)
         return;
     end
@@ -55,7 +65,8 @@ threshold = baseline + ...
     2.5*movmedian(abs(flux-baseline), 51) ...
     + 0.03*max(flux);
 
-% Detect onsets
+% Detect onsets. Zero disables the minimum-spacing filter.
+minGapSeconds = 0.05;
 onsetIndices = [];
 
 for k = 2:numFrames-1
@@ -65,7 +76,7 @@ for k = 2:numFrames-1
        flux(k) >= flux(k+1)
 
         if isempty(onsetIndices) || ...
-           t(k)-t(onsetIndices(end)) >= 0.18
+           t(k)-t(onsetIndices(end)) >= minGapSeconds
 
             onsetIndices(end+1) = k;
         end
@@ -107,7 +118,8 @@ end
 [~, songName] = fileparts(audioFile);
 outputDir = getenv('QUADBEAT_OUTPUT_DIR');
 if isempty(outputDir)
-    outputDir = pwd;
+    projectDir = fileparts(fileparts(mfilename('fullpath')));
+    outputDir = fullfile(projectDir, 'Charts', 'V1.4.0_Gap50ms');
 end
 if ~isfolder(outputDir)
     mkdir(outputDir);
@@ -141,6 +153,16 @@ fprintf('Arduino header: %s\n\n', headerPath);
 
 % Print detected repeats and their shared lane patterns.
 fprintf('\nDetected onsets: %d\n', height(chart));
+fprintf('Source: %s\n', songName);
+fprintf('Minimum gap filter: %.0f ms\n', minGapSeconds * 1000);
+if numel(timestamps) > 1
+    gaps = diff(timestamps);
+    fprintf('Detected minimum gap: %d ms\n', min(gaps));
+    fprintf('Gaps below 180 ms: %d\n', sum(gaps < 180));
+    fprintf('Gaps below 100 ms: %d\n', sum(gaps < 100));
+    fprintf('Mean active density: %.2f notes/s\n', ...
+        1000 * (numel(timestamps) - 1) / (timestamps(end) - timestamps(1)));
+end
 fprintf('Accepted phrase matches: %d\n', size(matches,1));
 fprintf('Note groups: %d\n', numel(unique(groups)));
 fprintf('Lane counts: %s\n', mat2str(accumarray(lanes,1,[4,1])'));

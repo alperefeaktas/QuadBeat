@@ -19,3 +19,9 @@ Historical subsystem sketches are retained here. Open each test separately in a 
 - [ ] Confirm stable power and no intermittent connections.
 
 These are recommended repeatable tests, not claims that every individual test was measured.
+
+## v1.4.0 validation
+
+- All active CSVs match firmware headers; no adjacent events under 100 ms remain after selected manual edits.
+- Owner tested multi-song gameplay and observed approximately 20 ms residual Super Mario timing difference. Digital Circus and Rat Dance calibration still require confirmation.
+- Performance counters available; capture dense-section FPS and max polling gap. Full timing and electrical regression pending.

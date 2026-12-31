@@ -1,8 +1,17 @@
 #pragma once
 #include "Note.h"
 
-extern const int noteCount;
-extern Note chart[];
-extern bool judged[];
+const byte SONG_COUNT = 4;
+extern byte selectedSong;
+extern int noteCount;
 
-void buildEasyChart();
+void selectSong(byte index);
+Note readNote(int index);
+void clearJudgments();
+bool isJudged(int index);
+void markJudged(int index);
+uint16_t songTrack();
+const __FlashStringHelper* songTitle();
+const __FlashStringHelper* songTitle(byte index);
+uint16_t songClockScale();
+unsigned long songClockAnchor();

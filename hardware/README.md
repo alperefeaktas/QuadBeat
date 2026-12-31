@@ -14,8 +14,8 @@
 | --- | --- |
 | Lane 1 / green | D3 |
 | Lane 2 / red | D2 |
-| Lane 3 / yellow | D18 |
-| Lane 4 / blue | D19 |
+| Lane 3 / blue | D18 |
+| Lane 4 / yellow | D19 |
 | DFPlayer BUSY | D22 |
 | DFPlayer serial | Serial2 (TX2 D16, RX2 D17) |
 | TFT CS | D49 |
