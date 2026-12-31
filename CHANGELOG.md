@@ -278,6 +278,7 @@ The initial recording prototype captures button presses in sync with music.
 ## Versioning and validation
 
 - Minor versions mark major feature milestones; patch versions mark incremental improvements or refactoring.
-- The current user-confirmed playable build is v1.3.2. v1.3.1 was not independently hardware-tested.
-- Historical local builds are documented for transparency. v1.3.2 source is published in the repository; version headings are not GitHub release tags.
+- The latest development build is v1.6.15; v1.4.0 was a hardware-tested milestone. v1.3.1 was not independently hardware-tested.
+- Historical local builds are documented for transparency. Milestone source is maintained in the repository; version headings are not GitHub release tags.
 - Bug fixes will receive a dedicated section when verified; no historic fixes are invented.
+
