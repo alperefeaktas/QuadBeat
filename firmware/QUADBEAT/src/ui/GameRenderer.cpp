@@ -3,6 +3,7 @@
 #include "../core/Hardware.h"
 #include "../charts/Chart.h"
 #include "../game/GameEngine.h"
+#include "../game/ScoreRules.h"
 
 const uint16_t colors[4] = {
     ILI9341_GREEN,
@@ -16,56 +17,70 @@ bool previous[4][ROWS] = {};
 unsigned long shownScore = 0;
 int shownCombo = 0;
 int shownMaxCombo = 0;
-char hudCache[3][12] = {};
+byte shownMultiplier = 0;
+char hudCache[4][13] = {};
 
-// HUD: three independent 80-pixel columns
+// Four non-overlapping fields; six pixels per character.
 void header() {
     tft.fillRect(0, 21, 240, 13, BG);
     shownScore = (unsigned long)-1;
     shownCombo = -1;
     shownMaxCombo = -1;
+    shownMultiplier = 0;
     memset(hudCache, 0, sizeof(hudCache));
 }
 
-void drawHUDColumn(byte column, int x, uint16_t color, const char *text) {
+void drawHUDColumn(byte column, int x, byte width, uint16_t color,
+                   const char *text, bool force = false) {
     tft.setTextSize(1);
     tft.setTextColor(color, BG);
     const size_t length = strlen(text);
-    // Redraw only characters that changed, not the entire HUD field.
-    for (byte i = 0; i < 12; i++) {
+    for (byte i = 0; i < width; i++) {
         char ch = i < length ? text[i] : ' ';
-        if (hudCache[column][i] == ch) continue;
+        if (!force && hudCache[column][i] == ch) continue;
         tft.setCursor(x + 6 * i, 23);
         tft.write(ch);
         hudCache[column][i] = ch;
         pollButtons();
     }
 }
-void updateHUD() {
-    char buf[20];
 
-    if (shownScore != score) {
-        unsigned long snapshot = score;
-        snprintf(buf, sizeof(buf), "SCORE:%-6lu", snapshot);
-        drawHUDColumn(0, 4, ILI9341_WHITE, buf);
-        shownScore = snapshot;
-    }
-
-    if (shownCombo != combo) {
-        int snapshot = combo;
-        snprintf(buf, sizeof(buf), "COMBO:%-6d", snapshot);
-        drawHUDColumn(1, 84, ILI9341_GREEN, buf);
-        shownCombo = snapshot;
-    }
-
-    if (shownMaxCombo != maxCombo) {
-        int snapshot = maxCombo;
-        snprintf(buf, sizeof(buf), "MAX:%-8d", snapshot);
-        drawHUDColumn(2, 164, ILI9341_YELLOW, buf);
-        shownMaxCombo = snapshot;
-    }
+static uint16_t multiplierColor(byte multiplier) {
+    if (multiplier == 10) return 0xFEA0; // Gold
+    if (multiplier >= 7) return ILI9341_ORANGE;
+    if (multiplier >= 4) return ILI9341_CYAN;
+    if (multiplier >= 2) return ILI9341_GREEN;
+    return ILI9341_WHITE;
 }
 
+void updateHUD() {
+    char buf[20];
+    // Snapshot combo and multiplier together, even if input arrives during drawing.
+    const int comboSnapshot = combo;
+    const byte multiplier = comboMultiplier(comboSnapshot);
+    if (shownScore != score) {
+        unsigned long snapshot = score;
+        snprintf(buf, sizeof(buf), "SCORE:%lu", snapshot);
+        drawHUDColumn(0, 4, 13, ILI9341_WHITE, buf);
+        shownScore = snapshot;
+    }
+    if (shownCombo != comboSnapshot) {
+        snprintf(buf, sizeof(buf), "COMBO:%d", comboSnapshot);
+        drawHUDColumn(1, 84, 10, ILI9341_GREEN, buf);
+        shownCombo = comboSnapshot;
+    }
+    if (shownMaxCombo != maxCombo) {
+        int snapshot = maxCombo;
+        snprintf(buf, sizeof(buf), "MAX:%d", snapshot);
+        drawHUDColumn(2, 146, 8, ILI9341_YELLOW, buf);
+        shownMaxCombo = snapshot;
+    }
+    if (shownMultiplier != multiplier) {
+        snprintf(buf, sizeof(buf), "x%u", (unsigned int)multiplier);
+        drawHUDColumn(3, 202, 5, multiplierColor(multiplier), buf, true);
+        shownMultiplier = multiplier;
+    }
+}
 
 void drawSongTitle() {
     tft.fillRect(0, 0, 240, 20, BG);
