@@ -1,9 +1,14 @@
 #include "GameEngine.h"
+#include "ScoreRules.h"
+#include "Leaderboard.h"
 #include "../core/Config.h"
+#include "../core/Version.h"
+#include "../core/SettingsStore.h"
 #include "../core/Hardware.h"
 #include "../charts/Chart.h"
 #include "../ui/GameRenderer.h"
 #include "../ui/Menus.h"
+#include "../ui/Credits.h"
 
 int firstPending = 0;
 unsigned long lastFrame[4] = {};
@@ -15,19 +20,53 @@ bool stable[4];
 
 unsigned long lastChange[4] = {};
 
+static bool actionReading = HIGH;
+static bool actionStable = HIGH;
+static unsigned long actionLastChange = 0;
+
 // Game state
 bool starting = false;
 bool playing = false;
 bool endPending = false;
 bool allowStart = false;
 bool showingResults = false;
-bool returnRequested = false;
+enum class MenuPage : byte { Splash, Main, Songs, Settings, Credits, Results, Leaderboard, NameEntry };
+static MenuPage menuPage = MenuPage::Splash;
+static byte mainSelection = 0, songSelection = 0, settingsSelection = 0;
+static int8_t menuInput = -1;
+
+static byte menuVolume = 20;
+static bool menuMuted = false;
+static byte boardSong = 0;
+static bool boardHardcore = false;
+static bool recordPending = false;
+static byte pendingRank = NO_RANK;
+static byte recordPulseStep = 0;
+static unsigned long recordPulseAt = 0;
+static byte pendingSong = 0;
+static bool pendingHardcore = false;
+static RankEntry pendingEntry = {};
+static RankTable leaderboardTable = {};
+static byte nameIndex = 0;
+static bool resultCompleted = false;
+static bool resultHardcoreFailed = false;
+static float resultAccuracy = 0;
+static float resultHitRate = 0;
 bool startRequested = false;
 bool stopRequested = false;
+bool hardcoreMode = false; // Normal is the default.
+static bool hardcoreFailed = false;
+static void failHardcore(const __FlashStringHelper* reason) {
+    if (!hardcoreMode || hardcoreFailed) return;
+    hardcoreFailed = true;
+    stopRequested = true;
+    Serial.print(F("HARDCORE FAILED: "));
+    Serial.println(reason);
+}
 bool preRoll = false;
 unsigned long preRollStart = 0;
 byte lastCountdown = 0;
-int8_t songNavigation = 0;
+
 
 // Non-blocking Serial Monitor command buffer
 char serialCommand[12] = {};
@@ -166,20 +205,16 @@ void checkHit(byte lane, unsigned long time) {
             wrong++;
             combo = 0;
         }
-
+        if (hardcoreMode) failHardcore(otherLane ? F("WRONG LANE") : F("EMPTY PRESS"));
         return;
     }
 
     markJudged(best);
     const bool perfectHit = abs(bestError) <= PERFECT_WINDOW;
-    if (perfectHit) {
-        perfect++;
-        score += 100;
-    } else {
-        good++;
-        score += 50;
-    }
+    if (perfectHit) perfect++;
+    else good++;
     combo++;
+    score += hitPoints(perfectHit, combo);
     if (combo > maxCombo) maxCombo = combo;
 
     char msg[32];
@@ -189,6 +224,25 @@ void checkHit(byte lane, unsigned long time) {
     advancePending();
 }
 
+
+static void pollActionButton() {
+    const unsigned long now = millis();
+    const bool value = digitalRead(actionPin);
+    if (value != actionReading) {
+        actionReading = value;
+        actionLastChange = now;
+    }
+    if (value != actionStable && now - actionLastChange >= DEBOUNCE) {
+        actionStable = value;
+        if (value == LOW) {
+            if (playing || starting) {
+                stopRequested = true;
+            } else if (allowStart) {
+                menuInput = 4;
+            }
+        }
+    }
+}
 
 // Button debouncing
 void pollButtons() {
@@ -221,16 +275,10 @@ void pollButtons() {
                     now - lastChange[i] <= now - songStartTime) {
 
                     checkHit(i + 1, songTimeAt(lastChange[i]));
+                    if (hardcoreFailed) return;
 
-                } else if (i == 0 && allowStart &&
-                           !playing && !starting) {
-
-                    // Green button starts the game only while idle.
-                    if (showingResults) returnRequested = true;
-                    else startRequested = true;
-                } else if (allowStart && !showingResults && !playing && !starting) {
-                    if (i == 2) songNavigation = 1;
-                    if (i == 3) songNavigation = -1;
+                } else if (allowStart && !playing && !starting && menuInput < 0) {
+                    menuInput = i;
                 }
             }
         }
@@ -260,18 +308,206 @@ void checkMisses(unsigned long time) {
             char msg[16];
             int length = snprintf(msg, sizeof(msg), "MISS %u\n", (unsigned int)note.lane);
             emitGameLog(msg, length, sizeof(msg));
+            if (hardcoreMode) {
+                failHardcore(F("MISS"));
+                break;
+            }
         }
     }
 
     advancePending();
 }
 
-void armGreen() {
-    // Require release if green was held while the page was drawn.
-    reading[0] = stable[0] = digitalRead(buttonPins[0]);
-    lastChange[0] = millis();
+void armMenuButtons() {
+    // Require a fresh press after a page transition, including ACTION.
+    const unsigned long now = millis();
+    for (byte i = 0; i < 4; i++) {
+        reading[i] = stable[i] = digitalRead(buttonPins[i]);
+        lastChange[i] = now;
+    }
+    actionReading = actionStable = digitalRead(actionPin);
+    actionLastChange = now;
+    menuInput = -1;
     startRequested = false;
     allowStart = true;
+}
+
+static void openSplash() {
+    menuPage = MenuPage::Splash;
+    mainSelection = 0;
+    showSplash();
+}
+
+static void openMainMenu() {
+    menuPage = MenuPage::Main;
+    showMenu(mainSelection);
+}
+
+static void openSongMenu() {
+    menuPage = MenuPage::Songs;
+    songSelection = 0;
+    showSongMenu(songSelection);
+}
+
+static void openSettingsMenu() {
+    menuPage = MenuPage::Settings;
+    showSettings(menuVolume, menuMuted, settingsSelection);
+}
+
+static void openLeaderboardMenu(byte song, bool hardcore, int8_t savedRank = -1, bool saveError = false) {
+    boardSong = song;
+    boardHardcore = hardcore;
+    menuPage = MenuPage::Leaderboard;
+    readLeaderboard(boardSong, boardHardcore, leaderboardTable);
+    showLeaderboard(boardSong, boardHardcore, leaderboardTable, savedRank, saveError);
+}
+
+static void redrawLeaderboard() {
+    readLeaderboard(boardSong, boardHardcore, leaderboardTable);
+    refreshLeaderboard(boardSong, boardHardcore, leaderboardTable, -1, false);
+}
+
+static void showStoredResult() {
+    menuPage = MenuPage::Results;
+    showResults(resultCompleted, resultAccuracy, resultHitRate, resultHardcoreFailed,
+                recordPending ? pendingRank : NO_RANK);
+    recordPulseStep = 0;
+    recordPulseAt = millis();
+}
+
+static void tickRecordNotice() {
+    if (menuPage != MenuPage::Results || !recordPending || pendingRank != 0 || recordPulseStep >= 6) return;
+    const unsigned long now = millis();
+    if (now - recordPulseAt < 200) return;
+    recordPulseAt = now;
+    recordPulseStep++;
+    drawRecordNotice(pendingRank, (recordPulseStep & 1) == 0);
+}
+
+static void openNameEntry() {
+    menuPage = MenuPage::NameEntry;
+    memset(pendingEntry.name, ' ', NAME_LENGTH); pendingEntry.name[NAME_LENGTH] = 0;
+    nameIndex = 0;
+    showNameEntry(pendingEntry.name, nameIndex, pendingRank);
+}
+
+static void leaveCredits() {
+    closeCredits();
+    if (!saveSettings({menuVolume, menuMuted})) Serial.println(F("SETTINGS SAVE FAILED"));
+    openMainMenu();
+}
+
+static void handleMenuInput(byte input) {
+    if (!allowStart || playing || starting) return;
+    switch (menuPage) {
+        case MenuPage::Splash:
+            openMainMenu();
+            break;
+        case MenuPage::Main:
+            if (input == 1 || input == 2) {
+                byte previous = mainSelection;
+                mainSelection = (mainSelection + (input == 2 ? 1 : 3)) % 4;
+                refreshMainMenu(mainSelection, previous);
+            } else if (input == 0) {
+                if (mainSelection == 0) openSongMenu();
+                else if (mainSelection == 1) openLeaderboardMenu(selectedSong, hardcoreMode);
+                else if (mainSelection == 2) { settingsSelection = 0; openSettingsMenu(); }
+                else openSplash(); // QUIT returns to the title screen.
+            }
+            break;
+        case MenuPage::Songs:
+            if (input == 4) openMainMenu();
+            else if (input == 1 || input == 2) {
+                byte previous = songSelection;
+                songSelection = (songSelection + (input == 2 ? 1 : 2)) % 3;
+                refreshSongMenu(songSelection, previous);
+            } else if (input == 0 || input == 3) {
+                if (songSelection == 0) {
+                    selectSong((selectedSong + SONG_COUNT + (input == 3 ? 1 : -1)) % SONG_COUNT);
+                    refreshSongMenu(songSelection, songSelection);
+                } else if (songSelection == 1) {
+                    hardcoreMode = !hardcoreMode;
+                    refreshSongMenu(songSelection, songSelection);
+                } else if (input == 0) startRequested = true;
+            }
+            break;
+        case MenuPage::Settings:
+            if (input == 4) {
+                if (!saveSettings({menuVolume, menuMuted})) Serial.println(F("SETTINGS SAVE FAILED"));
+                openMainMenu();
+            } else if (input == 1 || input == 2) {
+                byte previous = settingsSelection;
+                settingsSelection = (settingsSelection + (input == 2 ? 1 : 2)) % 3;
+                refreshSettingsVolume(menuVolume, menuMuted, settingsSelection, previous);
+            } else if (input == 0 || input == 3) {
+                if (settingsSelection == 0) {
+                    const byte previous = menuVolume;
+                    if (input == 0 && menuVolume > 0) menuVolume--;
+                    if (input == 3 && menuVolume < 30) menuVolume++;
+                    if (menuVolume != previous && !menuMuted) player.volume(menuVolume);
+                } else if (settingsSelection == 1) {
+                    menuMuted = !menuMuted;
+                    player.volume(menuMuted ? 0 : menuVolume);
+                } else if (input == 0) {
+                    menuPage = MenuPage::Credits;
+                    showCredits(!menuMuted && menuVolume > 0);
+                    break;
+                }
+                refreshSettingsVolume(menuVolume, menuMuted, settingsSelection, settingsSelection);
+            }
+            break;
+        case MenuPage::Credits:
+            leaveCredits();
+            break;
+        case MenuPage::Results:
+            if (input == 4 && recordPending) openNameEntry();
+            else {
+                recordPending = false;
+                openMainMenu();
+            }
+            break;
+        case MenuPage::Leaderboard:
+            if (input == 4) openMainMenu();
+            else if (input == 0) {
+                boardHardcore = !boardHardcore;
+                redrawLeaderboard();
+            } else if (input == 1 || input == 2) {
+                const int8_t delta = input == 2 ? 1 : -1;
+                boardSong = (boardSong + SONG_COUNT + delta) % SONG_COUNT;
+                redrawLeaderboard();
+            }
+            break;
+        case MenuPage::NameEntry:
+            if (input == 0 || input == 3) {
+                // Green advances the cursor; yellow moves to the previous letter.
+                nameIndex = (nameIndex + (input == 0 ? 1 : NAME_LENGTH - 1)) % NAME_LENGTH;
+                refreshNameEntry(pendingEntry.name, nameIndex);
+            } else if (input == 1 || input == 2) {
+                // Blank, A-Z, 0-9; red backward and blue forward.
+                char& letter = pendingEntry.name[nameIndex];
+                uint8_t index = letter == ' ' ? 0 : (letter >= 'A' && letter <= 'Z' ? 1 + letter - 'A' : 27 + letter - '0');
+                index = (index + (input == 2 ? 1 : 36)) % 37;
+                letter = index == 0 ? ' ' : (index <= 26 ? 'A' + index - 1 : '0' + index - 27);
+                refreshNameEntry(pendingEntry.name, nameIndex);
+            } else if (input == 4) {
+                RankEntry candidate = pendingEntry;
+                memset(candidate.name, 0, sizeof(candidate.name));
+                uint8_t length = 0;
+                for (byte i = 0; i < NAME_LENGTH; ++i) {
+                    if (pendingEntry.name[i] != ' ') candidate.name[length++] = pendingEntry.name[i];
+                }
+                if (length == 0) memcpy(candidate.name, "ANONYM", NAME_LENGTH);
+                byte savedRank;
+                if (saveLeaderboardEntry(pendingSong, pendingHardcore, candidate, savedRank)) {
+                    recordPending = false;
+                    openMainMenu();
+                } else {
+                    // Keep the typed name and pending result so the player may retry.
+                    showNameEntrySaveError();
+                }
+            }
+            break;
+    }
 }
 
 // Reset game
@@ -289,6 +525,8 @@ void resetGame() {
     maxCombo = 0;
     wrong = 0;
     droppedGameLogs = 0;
+    hardcoreFailed = false;
+    recordPending = false;
 
     endPending = false;
 
@@ -297,7 +535,7 @@ void resetGame() {
 
 
 // Game results
-void finishGame() {
+void finishGame(bool completedNaturally) {
 
     playing = false;
     starting = false;
@@ -307,10 +545,12 @@ void finishGame() {
 
     int count = perfect + good + miss;
 
-    float accuracy = count ?
-        (100.0 * score) / (100.0 * count) : 0;
+    float accuracy = hitAccuracy(perfect, good, miss);
+    const float rate = hitRate(perfect, good, miss);
 
     Serial.println(F("GAME RESULTS"));
+    Serial.print(F("Mode: "));
+    Serial.println(hardcoreMode ? F("HARDCORE") : F("NORMAL"));
 
     Serial.print(F("Notes judged: "));
     Serial.print(count);
@@ -337,10 +577,29 @@ void finishGame() {
 
     Serial.print(F("Accuracy: "));
     Serial.println(accuracy, 2);
+    Serial.print(F("Hit Rate: "));
+    Serial.println(rate, 2);
     Serial.print(F("Skipped debug logs: "));
     Serial.println(droppedGameLogs);
 
-    showResults(count == noteCount, accuracy);
+    resultCompleted = completedNaturally && !hardcoreFailed && count == noteCount;
+    resultHardcoreFailed = hardcoreFailed;
+    resultAccuracy = accuracy;
+    resultHitRate = rate;
+    recordPending = false;
+    pendingRank = NO_RANK;
+    if (resultCompleted && score > 0) {
+        pendingEntry = {};
+        pendingEntry.score = score;
+        pendingEntry.accuracy100 = static_cast<uint16_t>(accuracy * 100.0f + 0.5f);
+        pendingEntry.maxCombo = maxCombo;
+        pendingSong = selectedSong;
+        pendingHardcore = hardcoreMode;
+        readLeaderboard(pendingSong, pendingHardcore, leaderboardTable);
+        pendingRank = rankPosition(leaderboardTable, pendingEntry);
+        recordPending = pendingRank != NO_RANK;
+    }
+    showStoredResult();
 }
 
 
@@ -351,6 +610,9 @@ void beginGame() {
     Serial2.begin(9600);
 
     pinMode(busyPin, INPUT);
+    pinMode(actionPin, INPUT_PULLUP);
+    actionReading = actionStable = digitalRead(actionPin);
+    actionLastChange = millis();
 
     for (byte i = 0; i < 4; i++) {
 
@@ -398,13 +660,17 @@ void beginGame() {
         while (true) {}
     }
 
-    player.volume(20);
-    showMenu();
-
-    Serial.println(F("QUADBEAT PERFORMANCE TEST"));
+    const SavedSettings saved = loadSettings();
+    menuVolume = saved.volume;
+    menuMuted = saved.muted;
+    player.volume(menuMuted ? 0 : menuVolume);
+    openSplash();
+    Serial.println(F("QUADBEAT v" QUADBEAT_VERSION));
     Serial.print(F("SPI Hz: "));
     Serial.println(TFT_SPI_HZ);
-    Serial.println(F("GREEN = Baslat, BLUE = Sonraki, YELLOW = Onceki"));
+    Serial.println(F("MAIN: RED=Prev, BLUE=Next, GREEN=Select"));
+    Serial.println(F("PLAY: RED/BLUE=Field, GREEN/YELLOW=Value, GREEN=Start"));
+    Serial.println(F("ACTION (D4)=Back/Stop"));
     Serial.println(F("start = Baslat, stop = Durdur"));
 }
 
@@ -455,48 +721,46 @@ void readSerialCommands() {
     }
 }
 
+static bool handleStopRequest() {
+    if (!stopRequested) return false;
+    stopRequested = false;
+    startRequested = false;
+    if (!playing && !starting) return false;
+    playing = false;
+    starting = false;
+    preRoll = false;
+    allowStart = false;
+    player.stop();
+    finishGame(false);
+    return true;
+}
+
 // Main game loop
 void updateGame() {
 
     readSerialCommands();
-
-    if (stopRequested) {
-        stopRequested = false;
-        startRequested = false;
-
-        if (playing || starting) {
-            playing = false;
-            starting = false;
-            preRoll = false;
-            allowStart = false;
-            player.stop();
-            finishGame();
-            return;
-        }
-    }
+    pollActionButton();
+    if (handleStopRequest()) return;
 
     pollButtons();
+    if (handleStopRequest()) return;
 
-    if (returnRequested) {
-        returnRequested = false;
-        showMenu();
+    if (menuInput >= 0) {
+        const byte input = menuInput;
+        menuInput = -1;
+        handleMenuInput(input);
+    }
+    if (menuPage == MenuPage::Credits) {
+        if (updateCredits()) leaveCredits();
         return;
     }
-
-    if (songNavigation != 0) {
-        int8_t direction = songNavigation;
-        songNavigation = 0;
-        if (allowStart && !showingResults && !starting && !playing) {
-            selectSong((selectedSong + SONG_COUNT + direction) % SONG_COUNT);
-            refreshSongMenu();
-            armGreen();
-        }
-    }
+    tickRecordNotice();
 
     if (startRequested) {
         startRequested = false;
 
         if (allowStart && !playing && !starting &&
+            (menuPage == MenuPage::Main || menuPage == MenuPage::Songs) &&
             digitalRead(busyPin) == HIGH) {
 
             // Set the starting state before rendering the new screen.
@@ -565,18 +829,20 @@ void updateGame() {
 
         starting = false;
         player.stop();
-        showMenu();
+        openMainMenu();
 
         Serial.println(F("Baslatma hatasi!"));
     }
 
     pollButtons();
+    if (handleStopRequest()) return;
 
     if (!playing) return;
 
     now = millis();
 
     checkMisses(songTimeAt(now));
+    if (handleStopRequest()) return;
 
     // End-of-song detection
     if (!busy) {
@@ -589,7 +855,7 @@ void updateGame() {
 
         if (now - endSince >= 100) {
 
-            finishGame();
+            finishGame(true);
             return;
         }
 
@@ -620,3 +886,14 @@ void updateGame() {
     }
     reportPerformance(millis());
 }
+
+
+
+
+
+
+
+
+
+
+
