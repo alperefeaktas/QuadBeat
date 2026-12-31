@@ -3,6 +3,7 @@
 
 // Hardware settings
 const byte buttonPins[4] = {3, 2, 18, 19}; // Left to right: green, red, blue, yellow
+const byte actionPin = 4;
 const byte busyPin = 22;
 
 const byte TFT_CS = 49;
