@@ -36,3 +36,14 @@ These are recommended repeatable tests, not claims that every individual test wa
 - [ ] Verify credits exit on button press, song completion and unavailable audio.
 
 Name-entry and EEPROM migration logic simulations passed; full build validation could not complete in the local toolchain, and physical hardware testing remains pending.
+
+## v1.7.1 regression checklist
+
+- [ ] Record, save, play, delete and reboot custom levels; verify manual cutoff.
+- [ ] Add numbered SD tracks; exclude reserved 1000.mp3 and verify source paging.
+- [ ] Verify menu music startup delay, toggle persistence, gameplay/credits handoff and looping.
+- [ ] Verify two-lane Mario chords, grade thresholds and historical leaderboard badges.
+- [ ] Compare PERF fps and input polling gaps before/after 120 ms hit feedback.
+- [ ] Verify all base songs, audio sync, and power stability on hardware.
+
+Independent host-side models passed. They are not AVR compilation or physical device tests.

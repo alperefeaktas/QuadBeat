@@ -2,7 +2,7 @@
 
 QuadBeat is an EE321 embedded systems project combining Arduino Mega firmware, real-time music synchronization, a four-lane TFT rhythm game and MATLAB-based automatic note-chart generation.
 
-**Current version: v1.6.15 — Menus, Hardcore & Persistent Leaderboards** · Development build; hardware regression pending.
+**Current version: v1.7.1 — Level Creator, grades and hit feedback** · Development build; hardware regression pending.
 
 ## Features
 
@@ -10,7 +10,10 @@ QuadBeat is an EE321 embedded systems project combining Arduino Mega firmware, r
 - DFPlayer Mini playback, BUSY-based song clock, and per-track calibration.
 - Four-song carousel, three-second countdown, score, combo multiplier, hit rate, accuracy and results.
 - Normal and Hardcore modes, per-song and per-mode top-three leaderboards, optional six-letter names, persisted settings and credits roll.
-- Perfect, Good and Miss judgments; nonblocking performance diagnostics.
+- Perfect, Good and Miss judgments with lightweight colored lane feedback; nonblocking performance diagnostics.
+- Levels menu: two EEPROM-backed user chart slots, on-device recording, playback and deletion; numbered SD sources.
+- Accuracy-based M/S/A/B/C/D/F grades and beveled badges for results and past leaderboard entries.
+- Optional menu music from reserved MP3/1000.mp3, delayed on boot, independently configurable.
 - MATLAB spectral-flux onset detection, phrase-aware lane assignment, and PROGMEM chart storage.
 
 ## Song catalog
@@ -20,9 +23,9 @@ QuadBeat is an EE321 embedded systems project combining Arduino Mega firmware, r
 | `MP3/0001.mp3` | Twinkle Twinkle Little Star (tutorial) | 99 | 1.012 |
 | `MP3/0002.mp3` | The Amazing Digital Circus | 93 | 1.008 |
 | `MP3/0003.mp3` | Rat Dance | 101 | 1.004 |
-| `MP3/0004.mp3` | Super Mario | 268 | 1.012 |
+| `MP3/0004.mp3` | Super Mario | 288 | 1.012 |
 
-These gameplay charts correspond to the owner's specific test recordings, not arbitrary recordings of each composition. Audio is not distributed. Optional credits playback uses an authorized recording of Home by Toby Fox (UNDERTALE), as `MP3/0006.mp3`. Use audio you have the right to use; generate new charts for different recordings. New-track timing corrections are provisional until measured on hardware.
+These gameplay charts correspond to the owner's specific test recordings, not arbitrary recordings of each composition. Audio is not distributed. Optional tracks include Giorno's Theme (0005.mp3) and Home (0006.mp3, also used for credits). Add your own menu track as `MP3/1000.mp3`. Keep this reserved file installed even when menu music is OFF; Record Mode subtracts it from the total audio count. Keep other playable numbers sequential (0001..0255). Use audio you have the right to use; generate new charts for different recordings. New-track timing corrections are provisional until measured on hardware.
 
 ## Repository structure
 
@@ -46,7 +49,7 @@ These gameplay charts correspond to the owner's specific test recordings, not ar
 4. Follow [hardware/README.md](hardware/README.md) for pin assignments and verify voltage interfacing before upload.
 5. Press any button on the splash screen. In the main menu, Red/Blue navigate and Green selects. In Play, Red/Blue select a field, Green/Yellow browse songs or toggle the mode; Green starts when START GAME is selected. ACTION returns. In Settings, Red/Blue navigate and Green/Yellow adjust; ACTION saves and returns. In Leaderboard, Red/Blue select a song and Green toggles the mode. In name entry, Green/Yellow move between slots, Red/Blue change the character, ACTION saves. Blank names become ANONYM. Serial Monitor (9600 baud) accepts start and stop.
 
-Default volume is 20/30; volume and mute persist in EEPROM. See the [MATLAB workflow](matlab/README.md) for generating charts.
+In Levels, Red/Blue navigate, Green selects, Yellow deletes only custom charts after confirmation, and ACTION returns. NEW LEVEL opens the SD source list; Green records and ACTION ends recording. Green saves the chart explicitly; ACTION discards. Default volume is 20/30; volume, mute and MENU MUSIC persist in EEPROM. See the [MATLAB workflow](matlab/README.md) for generating charts.
 
 ## Roadmap
 
@@ -60,7 +63,9 @@ Default volume is 20/30; volume and mute persist in EEPROM. See the [MATLAB work
 - [x] Hardcore mode
 - [x] High scores, leaderboard and EEPROM settings
 - [x] Credits roll and optional credits audio
-- [ ] Simultaneous notes, shorter tutorial, menu/result sound effects, enclosure and power reliability
+- [x] Simultaneous notes (Mario chords), user-created levels and persistent grade display
+- [x] Optional menu music and lane judgment feedback
+- [ ] Enclosure, power reliability and full hardware regression
 
 See [CHANGELOG.md](CHANGELOG.md) for release history.
 
